@@ -1,0 +1,7 @@
+ShareName,SharePath,IdentityReference,AccessControlType,FileSystemRights,FolderSize_MB,Owner,CreationTime
+Share,C:\Share,Everyone,Allow,FullControl,0,BUILTIN\Administrators,2025-08-27 04:33:45
+Share,C:\Share,NT AUTHORITY\SYSTEM,Allow,FullControl,0,BUILTIN\Administrators,2025-08-27 04:33:45
+Share,C:\Share,BUILTIN\Administrators,Allow,FullControl,0,BUILTIN\Administrators,2025-08-27 04:33:45
+Share,C:\Share,HPE\Administrator,Allow,FullControl,0,BUILTIN\Administrators,2025-08-27 04:33:45
+Share,C:\Share,HPE\sapsys,Allow,FullControl,0,BUILTIN\Administrators,2025-08-27 04:33:45
+Share,C:\Share,HPE\prdadm,Allow,FullControl,0,BUILTIN\Administrators,2025-08-27 04:33:45

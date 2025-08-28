@@ -1,0 +1,80 @@
+# Timestamp and output paths (no method calls)
+$timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
+$outputFolder = "C:\Share6_Report_$timestamp"
+$csvPath = Join-Path $outputFolder "Windows_Share_Report.csv"
+$errorCsvPath = Join-Path $outputFolder "Error_Log.csv"
+
+# Create output folder (safe in constrained mode)
+New-Item -Path $outputFolder -ItemType Directory -Force | Out-Null
+
+# CSV headers
+$csvHeader = "ShareName,SharePath,IdentityReference,AccessControlType,FileSystemRights,FolderSize_MB,Owner,CreationTime"
+$errorHeader = "ShareName,SharePath,ErrorTime,Error"
+
+# Write headers to output files
+Set-Content -Path $csvPath -Value $csvHeader
+Set-Content -Path $errorCsvPath -Value $errorHeader
+
+# Folder size function using only property access and basic math
+function Get-FolderSize {
+    param ($path)
+    $total = 0
+    try {
+        $items = Get-ChildItem -Path $path -Recurse -ErrorAction Stop
+        foreach ($item in $items) {
+            if (-not $item.PSIsContainer) {
+                $length = $item.Length
+                if ($length -is [int] -or $length -is [long]) {
+                    $total += $length
+                }
+            }
+        }
+        $sizeMB = $total / 1MB
+        [math]::Round($sizeMB, 2)
+    } catch {
+        throw "Folder size error: $($_.Exception.Message)"
+    }
+}
+
+# Get list of non-system shares
+$shares = Get-SmbShare | Where-Object {
+    $_.Name -notlike "ADMIN$" -and
+    $_.Name -notlike "IPC$" -and
+    $_.Name -notlike "C$" -and
+    $_.Name -notlike "print$" -and
+    $_.Path -ne $null -and
+    $_.Path -notlike "*SYSVOL*" -and
+    $_.Path -notlike "*NETLOGON*"
+}
+
+# Process each share
+foreach ($share in $shares) {
+    $shareName = $share.Name
+    $sharePath = $share.Path
+
+    try {
+        $acl = Get-Acl -Path $sharePath
+        $owner = $acl.Owner
+        $creationTime = (Get-Item -Path $sharePath).CreationTime
+        $formattedDate = Get-Date $creationTime -Format "yyyy-MM-dd HH:mm:ss"
+        $folderSize = Get-FolderSize -path $sharePath
+
+        foreach ($access in $acl.Access) {
+            $identity = $access.IdentityReference
+            $accessType = $access.AccessControlType
+            $rights = $access.FileSystemRights
+
+            # Compose CSV line (using only concatenation)
+            $line = $shareName + "," + $sharePath + "," + $identity + "," + $accessType + "," + $rights + "," + $folderSize + "," + $owner + "," + $formattedDate
+
+            Add-Content -Path $csvPath -Value $line
+        }
+    } catch {
+        $errorTime = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+        $errorMsg = $_.Exception.Message -replace "`r?`n", " "
+        $errorLine = $shareName + "," + $sharePath + "," + $errorTime + "," + $errorMsg
+        Add-Content -Path $errorCsvPath -Value $errorLine
+    }
+}
+
+Write-Host "`n✅ Report generated at: $csvPath"
